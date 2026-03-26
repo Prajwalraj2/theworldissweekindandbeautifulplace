@@ -1,0 +1,139 @@
+// Prisma Schema for TheWorldIsSweetKindAndBeautifulPlace
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearchPostgres"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum VideoStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  ARCHIVED
+}
+
+// ============================================================================
+// USER MODEL
+// ============================================================================
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String?
+  hashedPassword String?
+  role           UserRole  @default(USER)
+  image          String?
+  
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  
+  videos         Video[]   @relation("CreatedVideos")
+  
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+// ============================================================================
+// CATEGORY MODEL
+// ============================================================================
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  description String?
+  
+  parentId    String?
+  parent      Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryHierarchy")
+  
+  order       Int        @default(0)
+  isActive    Boolean    @default(true)
+  
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  videos      VideoCategory[]
+  
+  @@index([parentId])
+  @@index([slug])
+  @@index([isActive])
+  @@index([order])
+  @@map("categories")
+}
+
+// ============================================================================
+// VIDEO MODEL
+// ============================================================================
+
+model Video {
+  id               String      @id @default(cuid())
+  
+  title            String
+  slug             String      @unique
+  description      String?
+  
+  videoUrl         String?
+  thumbnailUrl     String?
+  
+  duration         Int?
+  fileSize         BigInt?
+  originalFileName String?
+  
+  status           VideoStatus @default(PENDING)
+  processingError  String?
+  
+  originalKey      String?
+  processedKey     String?
+  
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  publishedAt      DateTime?
+  
+  createdById      String?
+  createdBy        User?       @relation("CreatedVideos", fields: [createdById], references: [id], onDelete: SetNull)
+  
+  categories       VideoCategory[]
+  
+  @@index([status])
+  @@index([createdById])
+  @@index([publishedAt])
+  @@index([createdAt])
+  @@index([slug])
+  @@map("videos")
+}
+
+// ============================================================================
+// VIDEO-CATEGORY JOIN TABLE
+// ============================================================================
+
+model VideoCategory {
+  videoId    String
+  video      Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  
+  assignedAt DateTime @default(now())
+  
+  @@id([videoId, categoryId])
+  @@index([videoId])
+  @@index([categoryId])
+  @@map("video_categories")
+}
