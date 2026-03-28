@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { FolderTree, Video, Upload, Settings } from 'lucide-react';
+import { AdminHeader } from '@/components/admin/admin-header';
 
 async function getStats() {
   const [categoryCount, videoCount, publishedVideoCount] = await Promise.all([
@@ -19,25 +19,7 @@ export default async function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      
-      {/* Header */}
-      <header className="border-b bg-white">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
-          <div className="flex items-center gap-4">
-            <Link href="/" className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 via-amber-500 to-blue-500">
-                <span className="text-sm font-bold text-white">S</span>
-              </div>
-            </Link>
-            <span className="text-lg font-semibold text-gray-900">Admin Dashboard</span>
-          </div>
-          <Link href="/">
-            <Button variant="outline" size="sm">
-              View Site
-            </Button>
-          </Link>
-        </div>
-      </header>
+      <AdminHeader title="Admin Dashboard" />
 
       {/* Main content */}
       <main className="mx-auto max-w-7xl px-4 py-8">
