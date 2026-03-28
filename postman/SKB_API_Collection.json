@@ -1,0 +1,217 @@
+{
+  "info": {
+    "name": "SKB - The World Is Sweet Kind And Beautiful Place",
+    "description": "API collection for the video platform",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "List All Categories",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/categories",
+            "description": "Get all categories with their children and video counts"
+          }
+        },
+        {
+          "name": "Get Single Category",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/categories/:id",
+            "description": "Get a single category by ID"
+          }
+        },
+        {
+          "name": "Create Category",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/categories",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Category\",\n  \"description\": \"Optional description\",\n  \"parentId\": null,\n  \"order\": 0\n}"
+            },
+            "description": "Create a new category. Set parentId to another category's ID to create a subcategory."
+          }
+        },
+        {
+          "name": "Update Category",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/admin/categories/:id",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Category Name\",\n  \"description\": \"Updated description\",\n  \"order\": 1\n}"
+            },
+            "description": "Update an existing category"
+          }
+        },
+        {
+          "name": "Delete Category",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/categories/:id",
+            "description": "Delete a category. Will fail if category has videos or subcategories."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Videos",
+      "item": [
+        {
+          "name": "List All Videos",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/videos",
+            "description": "Get all videos with their categories and status"
+          }
+        },
+        {
+          "name": "Get Single Video",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/videos/:id",
+            "description": "Get a single video by ID"
+          }
+        },
+        {
+          "name": "Upload Video",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/videos/upload",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "video",
+                  "type": "file",
+                  "description": "Video file (MP4, WebM, MOV, AVI - max 500MB)"
+                },
+                {
+                  "key": "title",
+                  "value": "My Video Title",
+                  "type": "text",
+                  "description": "Required: Video title"
+                },
+                {
+                  "key": "description",
+                  "value": "Optional description",
+                  "type": "text",
+                  "description": "Optional: Video description"
+                },
+                {
+                  "key": "categoryIds",
+                  "value": "category-id-1",
+                  "type": "text",
+                  "description": "Optional: Category ID (can add multiple)"
+                }
+              ]
+            },
+            "description": "Upload a new video. Video will be processed in background."
+          }
+        },
+        {
+          "name": "Update Video",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/admin/videos/:id",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated Video Title\",\n  \"description\": \"Updated description\",\n  \"categoryIds\": [\"category-id-1\", \"category-id-2\"]\n}"
+            },
+            "description": "Update video title, description, and categories"
+          }
+        },
+        {
+          "name": "Delete Video",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/videos/:id",
+            "description": "Delete a video and all its files from R2 storage"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (Get Session)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/callback/credentials",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "admin@example.com"
+                },
+                {
+                  "key": "password",
+                  "value": "admin123"
+                },
+                {
+                  "key": "csrfToken",
+                  "value": "{{csrfToken}}",
+                  "description": "Get this from /api/auth/csrf first"
+                }
+              ]
+            },
+            "description": "Login with credentials. First call /api/auth/csrf to get csrfToken."
+          }
+        },
+        {
+          "name": "Get CSRF Token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/csrf",
+            "description": "Get CSRF token needed for login"
+          }
+        },
+        {
+          "name": "Get Session",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/session",
+            "description": "Get current session info"
+          }
+        }
+      ]
+    }
+  ]
+}

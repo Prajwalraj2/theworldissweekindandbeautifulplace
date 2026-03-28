@@ -1,43 +1,40 @@
-import { NextAuthOptions } from 'next-auth';
-import CredentialsProvider from 'next-auth/providers/credentials';
-import { PrismaAdapter } from '@auth/prisma-adapter';
-import bcrypt from 'bcryptjs';
-import { prisma } from '@/lib/db';
+import NextAuth from "next-auth"
+import Credentials from "next-auth/providers/credentials"
+import bcrypt from "bcryptjs"
+import { prisma } from "./db"
 
-export const authOptions: NextAuthOptions = {
-  adapter: PrismaAdapter(prisma) as any,
-  session: {
-    strategy: 'jwt',
-    maxAge: 30 * 24 * 60 * 60, // 30 days
-  },
+export const { handlers, signIn, signOut, auth } = NextAuth({
+  session: { strategy: "jwt" },
   pages: {
-    signIn: '/admin/login',
-    error: '/admin/login',
+    signIn: "/login",
   },
   providers: [
-    CredentialsProvider({
-      name: 'credentials',
+    Credentials({
+      name: "credentials",
       credentials: {
-        email: { label: 'Email', type: 'email' },
-        password: { label: 'Password', type: 'password' },
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
-          throw new Error('Invalid credentials');
+          return null
         }
 
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
-        });
+          where: { email: credentials.email as string },
+        })
 
         if (!user || !user.hashedPassword) {
-          throw new Error('Invalid credentials');
+          return null
         }
 
-        const isValid = await bcrypt.compare(credentials.password, user.hashedPassword);
+        const isPasswordValid = await bcrypt.compare(
+          credentials.password as string,
+          user.hashedPassword
+        )
 
-        if (!isValid) {
-          throw new Error('Invalid credentials');
+        if (!isPasswordValid) {
+          return null
         }
 
         return {
@@ -45,24 +42,24 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           name: user.name,
           role: user.role,
-        };
+        }
       },
     }),
   ],
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.role = user.role;
-        token.id = user.id;
+        token.id = user.id
+        token.role = (user as { role?: string }).role
       }
-      return token;
+      return token
     },
     async session({ session, token }) {
-      if (session.user) {
-        session.user.role = token.role as string;
-        session.user.id = token.id as string;
+      if (session.user && token.id && token.role) {
+        session.user.id = token.id as string
+        session.user.role = token.role as string
       }
-      return session;
+      return session
     },
   },
-};
+})

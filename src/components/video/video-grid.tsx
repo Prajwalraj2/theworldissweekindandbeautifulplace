@@ -1,14 +1,15 @@
 'use client';
 
+import { useState } from 'react';
 import Masonry from 'react-masonry-css';
 import { VideoCard } from './video-card';
 import { VideoSkeleton } from './video-skeleton';
+import { VideoModal } from './video-modal';
 import type { Video } from '@/types';
 
 interface VideoGridProps {
   videos: Video[];
   isLoading?: boolean;
-  onVideoClick?: (video: Video) => void;
 }
 
 const breakpointColumns = {
@@ -20,7 +21,9 @@ const breakpointColumns = {
   640: 2,
 };
 
-export function VideoGrid({ videos, isLoading = false, onVideoClick }: VideoGridProps) {
+export function VideoGrid({ videos, isLoading = false }: VideoGridProps) {
+  const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+
   if (isLoading) {
     return (
       <Masonry
@@ -48,16 +51,25 @@ export function VideoGrid({ videos, isLoading = false, onVideoClick }: VideoGrid
   }
 
   return (
-    <Masonry
-      breakpointCols={breakpointColumns}
-      className="-ml-4 flex w-auto"
-      columnClassName="pl-4 bg-clip-padding"
-    >
-      {videos.map((video) => (
-        <div key={video.id} className="masonry-grid-item mb-4">
-          <VideoCard video={video} onClick={() => onVideoClick?.(video)} />
-        </div>
-      ))}
-    </Masonry>
+    <>
+      <Masonry
+        breakpointCols={breakpointColumns}
+        className="-ml-4 flex w-auto"
+        columnClassName="pl-4 bg-clip-padding"
+      >
+        {videos.map((video) => (
+          <div key={video.id} className="masonry-grid-item mb-4">
+            <VideoCard video={video} onClick={() => setSelectedVideo(video)} />
+          </div>
+        ))}
+      </Masonry>
+
+      {selectedVideo && (
+        <VideoModal
+          video={selectedVideo}
+          onClose={() => setSelectedVideo(null)}
+        />
+      )}
+    </>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, Geist } from 'next/font/google';
 import './globals.css';
 import { cn } from "@/lib/utils";
+import { SessionProvider } from '@/components/providers/session-provider';
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
@@ -23,7 +24,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={cn("h-full", inter.variable, "font-sans", geist.variable)}>
-      <body className="min-h-full bg-gray-50 font-sans antialiased">{children}</body>
+      <body className="min-h-full bg-gray-50 font-sans antialiased">
+        <SessionProvider>{children}</SessionProvider>
+      </body>
     </html>
   );
 }

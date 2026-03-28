@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Plus, ChevronRight, FolderTree } from 'lucide-react';
+import { ArrowLeft, Plus, FolderTree } from 'lucide-react';
+import { CategoriesList } from '@/components/admin/categories-list';
 
 async function getCategoriesWithCounts() {
   const categories = await prisma.category.findMany({
@@ -15,6 +14,12 @@ async function getCategoriesWithCounts() {
         include: {
           children: {
             orderBy: { order: 'asc' },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              isActive: true,
+            },
           },
           _count: { select: { videos: true } },
         },
@@ -64,61 +69,7 @@ export default async function AdminCategoriesPage() {
             </Link>
           </div>
         ) : (
-          <div className="space-y-4">
-            {categories.map((category) => (
-              <Card key={category.id}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <CardTitle className="text-lg">{category.name}</CardTitle>
-                      <Badge variant={category.isActive ? 'success' : 'secondary'}>
-                        {category.isActive ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-gray-500">
-                      <span>{category._count.videos} videos</span>
-                      <span>•</span>
-                      <span>{category._count.children} subcategories</span>
-                    </div>
-                  </div>
-                </CardHeader>
-                {category.children.length > 0 && (
-                  <CardContent className="pt-0">
-                    <div className="ml-4 space-y-2 border-l-2 border-gray-100 pl-4">
-                      {category.children.map((child) => (
-                        <div key={child.id}>
-                          <div className="flex items-center justify-between rounded-lg p-2 hover:bg-gray-50">
-                            <div className="flex items-center gap-2">
-                              <ChevronRight className="h-4 w-4 text-gray-400" />
-                              <span className="font-medium text-gray-700">{child.name}</span>
-                              {!child.isActive && (
-                                <Badge variant="secondary" className="text-xs">
-                                  Inactive
-                                </Badge>
-                              )}
-                            </div>
-                            <span className="text-sm text-gray-500">{child._count.videos} videos</span>
-                          </div>
-                          {child.children.length > 0 && (
-                            <div className="ml-6 space-y-1 border-l border-gray-100 pl-4">
-                              {child.children.map((grandchild) => (
-                                <div
-                                  key={grandchild.id}
-                                  className="flex items-center justify-between rounded p-1 text-sm hover:bg-gray-50"
-                                >
-                                  <span className="text-gray-600">{grandchild.name}</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                )}
-              </Card>
-            ))}
-          </div>
+          <CategoriesList categories={categories} />
         )}
       </main>
     </div>
