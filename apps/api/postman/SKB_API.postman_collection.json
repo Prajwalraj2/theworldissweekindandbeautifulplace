@@ -1,0 +1,681 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-0001-4a5b-8c9d-skbapicollection",
+    "name": "SKB API (apps/api)",
+    "description": "Backend API for TheWorldIsSweetKindAndBeautifulPlace.\n\nHow to use:\n1. Start the API: `docker compose up -d` then `npm run dev -w api`.\n2. Run **Auth > Register** (or **Login**) first — it auto-saves `accessToken` and `refreshToken` into collection variables.\n3. Other requests reuse those variables automatically.\n\nBase URL is the `baseUrl` collection variable (default http://localhost:3001).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "refreshToken", "value": "", "type": "string" },
+    { "key": "categoryId", "value": "", "type": "string" },
+    { "key": "videoId", "value": "", "type": "string" },
+    { "key": "uploadUrl", "value": "", "type": "string" },
+    { "key": "uploadKey", "value": "", "type": "string" },
+    { "key": "targetUserId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Ops",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "health"]
+            }
+          }
+        },
+        {
+          "name": "Ready (DB ping)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ready",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "ready"]
+            }
+          }
+        },
+        {
+          "name": "Metrics (Prometheus)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/metrics",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "metrics"]
+            },
+            "description": "Prometheus exposition format (default Node metrics + http_requests_total)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register (new user)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data) {",
+                  "  if (res.data.accessToken) pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "  if (res.data.refreshToken) pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "}",
+                  "pm.test('201 Created', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.test('returns tokens', () => { pm.expect(res.data.accessToken).to.be.a('string'); pm.expect(res.data.refreshToken).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user+{{$timestamp}}@example.com\",\n  \"password\": \"password12345\",\n  \"name\": \"Test User\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "register"]
+            },
+            "description": "Open registration. Always creates a USER. Uses a dynamic email so it won't 409 on repeat runs."
+          }
+        },
+        {
+          "name": "Login (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data) {",
+                  "  if (res.data.accessToken) pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "  if (res.data.refreshToken) pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "}",
+                  "pm.test('200 OK', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('is ADMIN', () => pm.expect(res.data.user.role).to.eql('ADMIN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "description": "Seeded admin (from `npm run db:seed -w api`). Saves tokens to collection variables."
+          }
+        },
+        {
+          "name": "Get Me",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "me"]
+            },
+            "description": "Requires a valid access token (auto-filled from {{accessToken}})."
+          }
+        },
+        {
+          "name": "Refresh (rotate)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data) {",
+                  "  if (res.data.accessToken) pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "  if (res.data.refreshToken) pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "}",
+                  "pm.test('200 OK', () => pm.expect(pm.response.code).to.eql(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "refresh"]
+            },
+            "description": "Rotates the refresh token: old one is revoked, new pair saved. Running it twice with the same token returns 401 (rotation)."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "logout"]
+            },
+            "description": "Revokes the refresh token. After this, Refresh with the same token returns 401."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "description": "Public reads are open. Create/Update/Delete require an ADMIN token — run **Auth > Login (admin)** first.",
+      "item": [
+        {
+          "name": "List roots",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories"]
+            },
+            "description": "Active root categories with child/video counts."
+          }
+        },
+        {
+          "name": "List full tree",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories?tree=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories"],
+              "query": [{ "key": "tree", "value": "true" }]
+            },
+            "description": "Nested tree of all active categories."
+          }
+        },
+        {
+          "name": "Get by slug",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/animal-love",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories", "animal-love"]
+            },
+            "description": "Category with its children and a breadcrumb (parent chain)."
+          }
+        },
+        {
+          "name": "Create (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) pm.collectionVariables.set('categoryId', res.data.id);",
+                  "pm.test('201 Created', () => pm.expect(pm.response.code).to.eql(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"My New Category\",\n  \"description\": \"Created via Postman\",\n  \"order\": 10\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories"]
+            },
+            "description": "Creates a root category (add \"parentId\" to nest). Saves the new id to {{categoryId}}."
+          }
+        },
+        {
+          "name": "Update (admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"My Renamed Category\",\n  \"order\": 5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories", "{{categoryId}}"]
+            },
+            "description": "Renaming regenerates the slug. Setting \"parentId\" is guarded against cycles."
+          }
+        },
+        {
+          "name": "Delete (admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories", "{{categoryId}}"]
+            },
+            "description": "Blocked (409) if the category has subcategories or assigned videos."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Videos",
+      "description": "Public reads are open. Upload/edit/delete require a token. Upload flow: Presign -> Upload file to storage -> Complete.",
+      "item": [
+        {
+          "name": "Feed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos"],
+              "query": [{ "key": "limit", "value": "20" }, { "key": "cursor", "value": "", "disabled": true }]
+            },
+            "description": "Latest READY + published videos (cursor-paginated)."
+          }
+        },
+        {
+          "name": "Search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/search?q=mohit",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "search"],
+              "query": [{ "key": "q", "value": "mohit" }]
+            },
+            "description": "Full-text-ish search on title/description (min 2 chars)."
+          }
+        },
+        {
+          "name": "By category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/category/animal-love",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "category", "animal-love"]
+            },
+            "description": "Videos in a category and all of its descendants."
+          }
+        },
+        {
+          "name": "Detail (by slug)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/some-video-slug",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "some-video-slug"]
+            },
+            "description": "Playback metadata (hlsMasterUrl, renditions, categories). Only returns READY videos."
+          }
+        },
+        {
+          "name": "1) Presign upload",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data) {",
+                  "  pm.collectionVariables.set('videoId', res.data.videoId);",
+                  "  pm.collectionVariables.set('uploadUrl', res.data.uploadUrl);",
+                  "  pm.collectionVariables.set('uploadKey', res.data.key);",
+                  "}",
+                  "pm.test('201 Created', () => pm.expect(pm.response.code).to.eql(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"My Uploaded Clip\",\n  \"description\": \"via Postman\",\n  \"filename\": \"clip.mp4\",\n  \"contentType\": \"video/mp4\",\n  \"fileSize\": 1048576,\n  \"categoryIds\": [\"{{categoryId}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/uploads/presign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "uploads", "presign"]
+            },
+            "description": "Registers the video (PENDING) and returns a presigned PUT URL. Saves videoId/uploadUrl/uploadKey. (Set {{categoryId}} first via Categories > Create, or paste a real id.)"
+          }
+        },
+        {
+          "name": "2) Upload file to storage (PUT presigned)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "video/mp4" }],
+            "body": { "mode": "file", "file": { "src": "" } },
+            "url": { "raw": "{{uploadUrl}}", "host": ["{{uploadUrl}}"] },
+            "description": "PUT the actual file to R2/MinIO. In the Body tab, select 'binary' and choose a video file. This request does NOT hit the API."
+          }
+        },
+        {
+          "name": "3) Complete upload (enqueue)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/uploads/{{videoId}}/complete",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "uploads", "{{videoId}}", "complete"]
+            },
+            "description": "Marks UPLOADED and enqueues the processing job (202)."
+          }
+        },
+        {
+          "name": "Update (owner/admin)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Updated Title\",\n  \"categoryIds\": [\"{{categoryId}}\"]\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/{{videoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "{{videoId}}"]
+            }
+          }
+        },
+        {
+          "name": "Publish / unpublish (owner/admin)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"publish\": true\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/{{videoId}}/publish",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "{{videoId}}", "publish"]
+            },
+            "description": "Only READY videos can be published."
+          }
+        },
+        {
+          "name": "Delete (owner/admin)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/{{videoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "{{videoId}}"]
+            },
+            "description": "Deletes the row and removes all objects under videos/{id}/ from storage."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Interactions",
+      "description": "Operate on {{videoId}} (set by Videos > Presign, or paste an id). Like/Save need a token; View is public.",
+      "item": [
+        {
+          "name": "Like (toggle)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/{{videoId}}/like",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "{{videoId}}", "like"]
+            },
+            "description": "Toggles a like. Returns { type:'LIKE', active }."
+          }
+        },
+        {
+          "name": "Save (toggle)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/{{videoId}}/save",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "{{videoId}}", "save"]
+            },
+            "description": "Toggles a save/bookmark. Returns { type:'SAVE', active }."
+          }
+        },
+        {
+          "name": "View (public)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/{{videoId}}/view",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "{{videoId}}", "view"]
+            },
+            "description": "Increments the view counter. No auth. Returns { viewCount }."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Moderation",
+      "description": "MODERATOR/ADMIN only. USER-uploaded videos land in the queue after processing until approved.",
+      "item": [
+        {
+          "name": "Queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?.length) pm.collectionVariables.set('videoId', res.data[0].id);",
+                  "pm.test('200 OK', () => pm.expect(pm.response.code).to.eql(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/moderation/queue",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "moderation", "queue"]
+            },
+            "description": "Pending videos awaiting review. Saves the first one's id to {{videoId}}."
+          }
+        },
+        {
+          "name": "Approve",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/moderation/{{videoId}}/approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "moderation", "{{videoId}}", "approve"]
+            },
+            "description": "Approves; publishes immediately if the transcode is already READY."
+          }
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Does not meet content guidelines\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/moderation/{{videoId}}/reject",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "moderation", "{{videoId}}", "reject"]
+            },
+            "description": "Rejects with a reason; unpublishes."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "description": "Self endpoints need any token. List / role / delete are ADMIN only. Set {{targetUserId}} for role/delete.",
+      "item": [
+        {
+          "name": "Get me",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "me"]
+            }
+          }
+        },
+        {
+          "name": "Update me",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"New Display Name\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "me"]
+            }
+          }
+        },
+        {
+          "name": "List users (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const other = (res.data || []).find(u => u.role !== 'ADMIN');",
+                  "if (other) pm.collectionVariables.set('targetUserId', other.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users?limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users"],
+              "query": [{ "key": "limit", "value": "50" }, { "key": "role", "value": "USER", "disabled": true }]
+            },
+            "description": "Paginated. Optional ?role= filter. Saves first non-admin id to {{targetUserId}}."
+          }
+        },
+        {
+          "name": "Set role (admin)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"role\": \"CREATOR\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{targetUserId}}/role",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{targetUserId}}", "role"]
+            },
+            "description": "role ∈ USER | CREATOR | MODERATOR | ADMIN."
+          }
+        },
+        {
+          "name": "Delete user (admin)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{targetUserId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{targetUserId}}"]
+            },
+            "description": "Cannot delete your own account (400)."
+          }
+        }
+      ]
+    }
+  ]
+}

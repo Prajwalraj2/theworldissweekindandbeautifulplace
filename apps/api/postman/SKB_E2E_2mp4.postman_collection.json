@@ -1,0 +1,354 @@
+{
+  "info": {
+    "_postman_id": "e2e2mp4-0001-4a5b-8c9d-skb-ready-to-run",
+    "name": "SKB E2E — upload videos/2.mp4 (ready to run)",
+    "description": "Import this collection and run the folder **▶ RUN IN ORDER** with Collection Runner.\n\nPrerequisites (already expected from your setup):\n1. `docker compose up -d`\n2. `npm run dev -w api`\n3. `npm run dev -w worker`\n4. Seeded admin: `admin@example.com` / `admin123`\n\nPostman file access (required once):\n- Settings → General → Working directory = this repo root\n  `C:\\Users\\PrajwalRaj\\Desktop\\New folder\\TheWorldIsSweetKindandBeautifulPlace`\n- OR enable: Allow reading files outside working directory\n\nVideo file baked into request 04:\n`videos\\2.mp4` (893911 bytes)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "refreshToken", "value": "", "type": "string" },
+    { "key": "categoryId", "value": "cmrsy2saw0001l8hcyfqurw6k", "type": "string" },
+    { "key": "videoId", "value": "", "type": "string" },
+    { "key": "uploadUrl", "value": "", "type": "string" },
+    { "key": "uploadKey", "value": "", "type": "string" },
+    { "key": "videoSlug", "value": "", "type": "string" },
+    { "key": "videoFileSize", "value": "893911", "type": "string" },
+    {
+      "key": "videoFilePath",
+      "value": "C:\\Users\\PrajwalRaj\\Desktop\\New folder\\TheWorldIsSweetKindandBeautifulPlace\\videos\\2.mp4",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "▶ RUN IN ORDER",
+      "description": "Select this folder → Run. Keep request order. Delay between requests: 0ms is fine; request 06 waits for the worker.",
+      "item": [
+        {
+          "name": "01 Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API is up', () => pm.expect(pm.response.code).to.eql(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "health"]
+            }
+          }
+        },
+        {
+          "name": "02 Login admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('200 OK', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('is ADMIN', () => pm.expect(res.data.user.role).to.eql('ADMIN'));",
+                  "if (res?.data?.accessToken) pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "if (res?.data?.refreshToken) pm.collectionVariables.set('refreshToken', res.data.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "03 Ensure categoryId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('categories loaded', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('has at least one category', () => pm.expect(res.data.length).to.be.above(0));",
+                  "const animal = (res.data || []).find(c => c.slug === 'animal-love');",
+                  "const id = (animal || res.data[0]).id;",
+                  "pm.collectionVariables.set('categoryId', id);",
+                  "console.log('categoryId =', id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories"]
+            }
+          }
+        },
+        {
+          "name": "04 Presign upload (2.mp4)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('201 Created', () => pm.expect(pm.response.code).to.eql(201));",
+                  "if (res?.data) {",
+                  "  pm.collectionVariables.set('videoId', res.data.videoId);",
+                  "  pm.collectionVariables.set('uploadUrl', res.data.uploadUrl);",
+                  "  pm.collectionVariables.set('uploadKey', res.data.key);",
+                  "  console.log('videoId =', res.data.videoId);",
+                  "  console.log('uploadUrl =', res.data.uploadUrl);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"My 2.mp4 Upload\",\n  \"description\": \"Manual Postman E2E — videos/2.mp4\",\n  \"filename\": \"2.mp4\",\n  \"contentType\": \"video/mp4\",\n  \"fileSize\": 893911,\n  \"categoryIds\": [\"{{categoryId}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/uploads/presign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "uploads", "presign"]
+            }
+          }
+        },
+        {
+          "name": "05 PUT file to MinIO (videos/2.mp4)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MinIO accepted upload (2xx)', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "video/mp4" }],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": "C:\\Users\\PrajwalRaj\\Desktop\\New folder\\TheWorldIsSweetKindandBeautifulPlace\\videos\\2.mp4"
+              }
+            },
+            "url": "{{uploadUrl}}",
+            "description": "Uploads the real file from disk to the presigned MinIO URL. If this fails with a file/permission error, set Postman Working Directory to the repo root or enable reading files outside the working directory, then re-select the file once in the Body tab."
+          }
+        },
+        {
+          "name": "06 Complete upload (enqueue worker)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('enqueued', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));",
+                  "console.log('status after complete =', res?.data?.status);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/uploads/{{videoId}}/complete",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "uploads", "{{videoId}}", "complete"]
+            }
+          }
+        },
+        {
+          "name": "07 Wait + Publish when READY",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Give the worker a head start before first publish attempt",
+                  "const start = Date.now();",
+                  "while (Date.now() - start < 8000) { /* busy-wait ~8s */ }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const videoId = pm.collectionVariables.get('videoId');",
+                  "const token = pm.collectionVariables.get('accessToken');",
+                  "const baseUrl = pm.collectionVariables.get('baseUrl');",
+                  "",
+                  "function tryPublish(attempt, maxAttempts, done) {",
+                  "  pm.sendRequest({",
+                  "    url: `${baseUrl}/api/v1/videos/${videoId}/publish`,",
+                  "    method: 'POST',",
+                  "    header: {",
+                  "      'Content-Type': 'application/json',",
+                  "      Authorization: `Bearer ${token}`",
+                  "    },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ publish: true }) }",
+                  "  }, (err, res) => {",
+                  "    if (err) {",
+                  "      console.log('publish error', err);",
+                  "      return done(err);",
+                  "    }",
+                  "    const code = res.code;",
+                  "    let body = {};",
+                  "    try { body = res.json(); } catch (_) {}",
+                  "    console.log(`publish attempt ${attempt}: HTTP ${code}`, body);",
+                  "    if (code >= 200 && code < 300 && body?.data?.slug) {",
+                  "      pm.collectionVariables.set('videoSlug', body.data.slug);",
+                  "      return done(null, body);",
+                  "    }",
+                  "    if (attempt >= maxAttempts) {",
+                  "      return done(new Error('Video never became READY in time — check worker logs'));",
+                  "    }",
+                  "    const waitStart = Date.now();",
+                  "    while (Date.now() - waitStart < 3000) { /* wait 3s */ }",
+                  "    tryPublish(attempt + 1, maxAttempts, done);",
+                  "  });",
+                  "}",
+                  "",
+                  "pm.test('published when READY', function (done) {",
+                  "  tryPublish(1, 40, function (err, body) {",
+                  "    pm.expect(err, err && err.message).to.be.null;",
+                  "    pm.expect(body.data.slug).to.be.a('string');",
+                  "    done();",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publish\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/{{videoId}}/publish",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "{{videoId}}", "publish"]
+            },
+            "description": "First attempt may 400 if still processing; the Tests script retries publish until READY (up to ~2 min)."
+          }
+        },
+        {
+          "name": "08 Feed (should include video)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const videoId = pm.collectionVariables.get('videoId');",
+                  "pm.test('200 OK', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('feed contains uploaded video', () => {",
+                  "  const hit = (res.data || []).some(v => v.id === videoId);",
+                  "  pm.expect(hit).to.eql(true);",
+                  "});",
+                  "const hit = (res.data || []).find(v => v.id === videoId);",
+                  "if (hit?.slug) pm.collectionVariables.set('videoSlug', hit.slug);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos"],
+              "query": [{ "key": "limit", "value": "20" }]
+            }
+          }
+        },
+        {
+          "name": "09 Detail by slug",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "pm.test('200 OK', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('READY', () => pm.expect(res.data.status).to.eql('READY'));",
+                  "pm.test('has HLS', () => pm.expect(res.data.hlsMasterUrl).to.be.a('string'));",
+                  "pm.test('has thumbnail', () => pm.expect(res.data.thumbnailUrl).to.be.a('string'));",
+                  "console.log('hlsMasterUrl =', res.data.hlsMasterUrl);",
+                  "console.log('thumbnailUrl =', res.data.thumbnailUrl);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/{{videoSlug}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "videos", "{{videoSlug}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

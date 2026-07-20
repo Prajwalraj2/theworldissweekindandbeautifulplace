@@ -1,23 +1,72 @@
-version: '3.8'
+# Local dev infrastructure for the backend (apps/api) + worker.
+# Postgres on host port 5433 to avoid clashing with my-app's 5432.
+#   docker compose up -d      # start
+#   docker compose down       # stop (keeps data)
+#   docker compose down -v    # stop + wipe data
 
 services:
   postgres:
-    image: postgres:15-alpine
-    container_name: skb-postgres
+    image: postgres:16-alpine
+    container_name: skb-api-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: skb_dev
+      POSTGRES_DB: skb_api_dev
     ports:
-      - '5432:5432'  # Using 5433 to avoid conflict with other PostgreSQL instances
+      - '5433:5432'
     volumes:
-      - skb_postgres_data:/var/lib/postgresql/data
+      - skb_api_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d skb_api_dev']
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: skb-api-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - skb_api_redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # S3-compatible object storage for local dev (stand-in for Cloudflare R2).
+  minio:
+    image: minio/minio
+    container_name: skb-api-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - '9000:9000' # S3 API
+      - '9001:9001' # web console (http://localhost:9001)
+    volumes:
+      - skb_api_minio_data:/data
+
+  # Creates the bucket and makes it publicly readable (so public URLs work in dev).
+  minio-setup:
+    image: minio/mc
+    depends_on:
+      - minio
+    restart: 'no'
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin; do echo 'waiting for minio'; sleep 2; done;
+      mc mb -p local/skb-videos;
+      mc anonymous set download local/skb-videos;
+      echo 'minio bucket ready';
+      "
 
 volumes:
-  skb_postgres_data:
+  skb_api_postgres_data:
+  skb_api_redis_data:
+  skb_api_minio_data:

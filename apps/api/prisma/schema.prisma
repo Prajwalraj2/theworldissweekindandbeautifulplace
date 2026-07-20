@@ -1,0 +1,211 @@
+// Prisma schema for the backend API (apps/api).
+// Target schema per docs/BACKEND_DESIGN.md §6.
+// NOTE: this will move to packages/database when the worker is added (so both share it).
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearchPostgres"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum UserRole {
+  USER
+  CREATOR
+  MODERATOR
+  ADMIN
+}
+
+enum VideoStatus {
+  PENDING
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+  ARCHIVED
+}
+
+enum ModerationStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum VideoVisibility {
+  PUBLIC
+  UNLISTED
+  PRIVATE
+}
+
+enum InteractionType {
+  LIKE
+  SAVE
+}
+
+// ============================================================================
+// USERS & AUTH
+// ============================================================================
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String?
+  hashedPassword String?
+  role           UserRole @default(USER)
+  image          String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  videos        Video[]        @relation("CreatedVideos")
+  refreshTokens RefreshToken[]
+  interactions  Interaction[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ============================================================================
+// CATEGORIES (self-referential tree)
+// ============================================================================
+
+model Category {
+  id          String  @id @default(cuid())
+  name        String
+  slug        String  @unique
+  description String?
+
+  parentId String?
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryHierarchy")
+
+  order    Int     @default(0)
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  videos VideoCategory[]
+
+  @@index([parentId])
+  @@index([slug])
+  @@index([isActive])
+  @@map("categories")
+}
+
+// ============================================================================
+// VIDEOS
+// ============================================================================
+
+model Video {
+  id          String @id @default(cuid())
+  title       String
+  slug        String @unique
+  description String?
+
+  status     VideoStatus      @default(PENDING)
+  visibility VideoVisibility  @default(PUBLIC)
+  moderation ModerationStatus @default(NONE)
+
+  moderationReason String?
+
+  // storage
+  originalKey  String?
+  thumbnailUrl String?
+  hlsMasterUrl String?
+  duration     Int?
+  fileSize     BigInt?
+
+  processingError String?
+
+  // ownership & audit
+  createdById String?
+  createdBy   User?   @relation("CreatedVideos", fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
+
+  // relations
+  categories   VideoCategory[]
+  renditions   VideoRendition[]
+  interactions Interaction[]
+
+  viewCount Int @default(0)
+
+  @@index([status])
+  @@index([visibility])
+  @@index([moderation])
+  @@index([publishedAt])
+  @@index([createdById])
+  @@index([slug])
+  @@map("videos")
+}
+
+// one row per quality level (adaptive streaming) — written by the worker
+model VideoRendition {
+  id          String @id @default(cuid())
+  videoId     String
+  video       Video  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  height      Int
+  bitrate     Int
+  playlistKey String
+
+  @@unique([videoId, height])
+  @@index([videoId])
+  @@map("video_renditions")
+}
+
+model VideoCategory {
+  videoId    String
+  categoryId String
+  video      Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now())
+
+  @@id([videoId, categoryId])
+  @@index([videoId])
+  @@index([categoryId])
+  @@map("video_categories")
+}
+
+// ============================================================================
+// INTERACTIONS (likes / saves)
+// ============================================================================
+
+model Interaction {
+  id        String          @id @default(cuid())
+  userId    String
+  videoId   String
+  type      InteractionType
+  createdAt DateTime        @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId, type])
+  @@index([videoId, type])
+  @@map("interactions")
+}
